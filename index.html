@@ -796,7 +796,7 @@ label.step-h{font:600 15px/1.2 var(--f-body)!important;text-transform:none!impor
 
 @media (max-width:759px){.slate:not(.open) .slate-in > .slate-actions{display:flex}} /* the copy buttons stay reachable on phones (round 12) */
 
-.slot.optional .card.back-face{min-height:120px}.slot .back-face.empty-slot .back-pat{display:flex;align-items:center;justify-content:center;padding:8px;text-align:center}.slot .back-face.empty-slot .back-note{position:static;white-space:normal;background:var(--stock);padding:2px 6px} /* the optional slots' note reads whole (round 14) */
+.slot.optional .card.back-face,.slot .card.back-face.empty-slot{min-height:120px}.slot .back-face.empty-slot .back-pat{display:flex;align-items:center;justify-content:center;padding:8px;text-align:center}.slot .back-face.empty-slot .back-note{position:static;white-space:normal;background:var(--stock);padding:2px 6px} /* the optional slots' note reads whole (round 14) */
 .mj-opts input[type=range]{accent-color:var(--text)}
 
 .mj-opts .mj-msg{grid-column:1 / -1;margin-top:-4px} .mj-opts .mj-msg:empty{display:none}
@@ -2003,8 +2003,14 @@ const JOB_SUITS = { photo: ['camera', 'light', 'film', 'color', 'fx', 'direction
 const SLOTS = ['type', 'camera', 'light', 'film', 'color', 'score', 'web', 'fx', 'direction'];
 const OPTIONAL = new Set(['direction', 'fx']); /* 'fx' is the optional post-effect slot: a Film card of kind fx (flare, glow, grain), empty unless placed or named (Matt, 2026-10-09) */
 /* Video can skip its typeface and its music: a skipped slot stays empty on re-deals and its prompt block is dropped (Matt via COS, 2026-10-09) */
-function skippable(s) { return OPTIONAL.has(s) || (S.job === 'video' && (s === 'type' || s === 'score')) || (s === 'light' && JOB_SUITS[S.job].includes('light')); } /* lighting is optional too (Matt, 2026-10-09) */
-function skipped(s) { return !!(S.skip && S.skip[s]) && skippable(s); }
+/* A link can say its hand is the whole look (only=1, set by the connector since 2026-12-06, when its answers began to leave out the styles a request never asked for). The slots such a link
+   does not name are LEFT OUT: empty like a skipped slot, kept out of the prompt, with an Add button. They stay that way until the visitor adds a card there or gets a new look. Before this the
+   page filled them with its own default cards, so the linked page showed a light and a palette the answer had left out on purpose. Film and web are never left out: they are the look. */
+const LINK_OUT = new Set(['camera', 'light', 'color', 'type', 'score']);
+const LEFT_OUT_NOTE = { camera: 'Left out: no framing was asked for.', light: 'Left out: no lighting was asked for.', color: 'Left out: no palette was asked for.', type: 'Left out: no typeface was asked for.', score: 'Left out: no music was asked for.' }; /* short: the tile is narrow */
+function leftOut(s) { return !!(S.out && S.out[s]); }
+function skippable(s) { return OPTIONAL.has(s) || (S.job === 'video' && (s === 'type' || s === 'score')) || (s === 'light' && JOB_SUITS[S.job].includes('light')) || leftOut(s); } /* lighting is optional too (Matt, 2026-10-09) */
+function skipped(s) { return leftOut(s) || (!!(S.skip && S.skip[s]) && skippable(s)); }
 const ACTING_RE = /\b(acting|performance|direction|actor|reaction|listening|talking head|talking heads|piece to camera|pieces to camera|talk(?:s|ing)? to camera|speak(?:s|ing)? to camera|explain(?:s|ing)? to camera|straight to camera|direct to camera|vlog|vlogger|vlogging|youtuber)\b/i; /* creator asks open the direction slot too (playtest r2, 2026-10-15: Talking Head to Camera could never be dealt) */
 const TALK_RE = /\b(talking head|talking heads|piece to camera|pieces to camera|talk(?:s|ing)? to camera|speak(?:s|ing)? to camera|explain(?:s|ing)? to camera|straight to camera|direct to camera|vlog|vlogger|vlogging|youtuber)\b/i, BROLL_RE = /\b(b-roll|broll|b roll|hands|cutaway|cutaways)\b/;
 const talkingHead = norm => TALK_RE.test(norm || '') && !BROLL_RE.test(norm || '');
@@ -2759,6 +2765,7 @@ function personless(t) {
 function recipeParts(ids) { return blanked(() => recipePartsRaw(ids)); }
 function recipePartsRaw(ids) {
   const h = handCards(ids);
+  if (!ids && leftOut('color')) h.color = null; /* a palette the link left out is not in this look: no palette clause, and the film keeps its own colour words */
   const subj = (S.subject || '').trim() || '[your subject]';
   const title = (S.title || '').trim();
   const dsub = S.drama && S.job === 'video' && !ids ? dramaSubjects(dramaFeel(), S.subject, null) : null; /* drama: each shot shows its beat; the product waits for the twist */
@@ -2767,9 +2774,10 @@ function recipePartsRaw(ids) {
   const dir = JOB_SUITS[S.job].includes('direction') ? h.direction : null;
   const lightCard = JOB_SUITS[S.job].includes('light') ? h.light : null, lightPhrase = lightCard ? ` ${fitAsk(lightFit(lightCard.ask, film, h.color), subj)}.` : '';
   const own = { light: lightCard, film };
-  const stillCam = cam.kind === 'move' ? (cam.frame ? ' ' + sceneFit(fitAsk(ownFit(cam.frame, own, true), subj), subj) + '.' : '') : ' ' + sceneFit(fitAsk(ownFit(cam.ask, own, true), subj), subj) + '.'; /* a move's start frame, so the still matches the motion (Hand 237b: FLUX framed the frog walking away, Wan could not truck) */
+  const camOut = !ids && leftOut('camera') && !shots.length; /* a framing the link left out: the still has no camera clause (handCards still hands back a stand-in card so nothing below is empty) */
+  const stillCam = camOut ? '' : cam.kind === 'move' ? (cam.frame ? ' ' + sceneFit(fitAsk(ownFit(cam.frame, own, true), subj), subj) + '.' : '') : ' ' + sceneFit(fitAsk(ownFit(cam.ask, own, true), subj), subj) + '.'; /* a move's start frame, so the still matches the motion (Hand 237b: FLUX framed the frog walking away, Wan could not truck) */
   const col = h.color, colPhrase = col ? ` ${fitAsk(col.ask, subj)}.` : '';
-  const lit = cam.kind === 'light' || !!lightCard;
+  const lit = (!camOut && cam.kind === 'light') || !!lightCard;
   const fAsk = stockAsk(film, h.color); const fFit = sceneFit(fitAsk(fAsk, subj), subj, S.aspect || ''); const filmAsk = ownFit(lit ? dropLight(fFit) : fFit, own, false); /* card example scenes drop for a real subject (deck.py scene_fit) */
   const ar = S.aspect || '', arPhrase = ar ? ` Aspect ratio ${ar}.` : '';
   const fxAsk = JOB_SUITS[S.job].includes('fx') && h.fx ? ` ${h.fx.ask}.` : ''; /* the post effect rides after the camera (Matt, 2026-10-09) */
@@ -2946,7 +2954,7 @@ function renderRecipe() {
 }
 /* cards that fight each other in one prompt. Mirrors hand_lint() in deck.py */
 function handLint(h, aspect) {
-  { const js = JOB_SUITS[S.job] || []; h = Object.fromEntries(Object.entries(h).map(([k, v]) => [k, js.includes(k) ? v : null])); } /* only the cards this job uses can clash (a Game look has no light) */
+  { const js = JOB_SUITS[S.job] || []; h = Object.fromEntries(Object.entries(h).map(([k, v]) => [k, js.includes(k) && !leftOut(k) ? v : null])); } /* only the cards this job uses can clash (a Game look has no light), and never a stand-in for a slot the link left out */
   const out = [], txt = c => ((c && c.ask || '') + ' ' + (c && c.name || '')).toLowerCase();
   const film = h.film, col = h.color, cam = h.camera;
   const bw = /\b(black and white|tri-x|b&w|greyscale|grayscale)\b/.test(txt(film)) || (/\bmonochrome\b/.test(txt(film)) && !/\b(honey|amber|sepia|warm|blue|green|orange|sodium)\s+monochrome\b|\bmonochrome\s+(orange|amber|blue|green|sepia)\b|one narrow orange/.test(txt(film)));
@@ -3018,7 +3026,7 @@ new MutationObserver(() => { if (MV_IO) document.querySelectorAll('video.mv:not(
 /* ---- Hand, deck spread, detail sheet ---- */
 let toastTimer = null;
 function toast(msg, html) { const t = $('#toast'); if (html === true) t.innerHTML = msg; else t.textContent = msg; /* HTML only when the caller says so; visitor text is always text (security review M: toast XSS) */ t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
-function persist() { store.set('drama', !!S.drama); store.set('dramaSec', S.dramaSec); store.set('hand', S.hand); store.set('holds', S.holds); store.set('skip', S.skip || {}); store.set('take', S.take); store.set('tab', S.tab); store.set('job', S.job); store.set('moods', [...S.moods]); store.set('subject', S.subject); store.set('subjectAuto', !!S.subjectAuto); store.set('aspect', S.aspect); store.set('aspectUser', S.aspectUser); store.set('title-text', S.title); store.set('seed', S.seed); store.set('spice', S.spice); store.set('undo', S.undo); store.set('pin', S.pin); store.set('shelf', [...S.shelf]); store.set('tool', S.tool); store.set('campaign', !!S.campaign); store.set('shots', S.shots); }
+function persist() { store.set('drama', !!S.drama); store.set('dramaSec', S.dramaSec); store.set('hand', S.hand); store.set('holds', S.holds); store.set('skip', S.skip || {}); store.set('out', S.out || null); store.set('take', S.take); store.set('tab', S.tab); store.set('job', S.job); store.set('moods', [...S.moods]); store.set('subject', S.subject); store.set('subjectAuto', !!S.subjectAuto); store.set('aspect', S.aspect); store.set('aspectUser', S.aspectUser); store.set('title-text', S.title); store.set('seed', S.seed); store.set('spice', S.spice); store.set('undo', S.undo); store.set('pin', S.pin); store.set('shelf', [...S.shelf]); store.set('tool', S.tool); store.set('campaign', !!S.campaign); store.set('shots', S.shots); }
 let seenT = null;
 function persistSeen() { clearTimeout(seenT); seenT = setTimeout(() => { const o = {}; Object.keys(S.seen).forEach(k => { o[k] = [...S.seen[k]]; }); store.set('seen', o); }, 300); }
 /* the chip, tag, sort, search, era facet and scroll offset of each suit's view survive a tab switch and a reload */
@@ -3100,7 +3108,7 @@ function renderHand(animate) {
     const c = BY_ID.get(S.hand[s]); const su = SUIT[s];
     const why = S.why && S.why[s] && S.dealtBy === 'claude' ? `<p class="why">${esc(S.why[s])}</p>` : '';
     const cls = animate && (animate === true || animate === s) && !S.holds[s] && !REDUCED ? ' deal-in' : ''; /* New on one card flips only that card (Matt, 2026-10-09) */
-    return `<div class="slot${OPTIONAL.has(s) ? ' optional' : ''}" data-suit="${s}" style="animation-delay:${i * 90}ms"><h4 class="slot-cat"><span class="sc-n">${i + 1}</span>${esc(slotCat(s))}${OPTIONAL.has(s) ? ' <small>optional</small>' : ''}</h4>${c ? cardHTML(c, cls) : backHTML('', OPTIONAL.has(s) ? (s === 'fx' ? 'Optional: a post effect, flare, glow, grain or trails' : 'Optional: a pose or performance beat') : skipped(s) ? (s === 'type' ? 'Skipped: no typeface. The prompt leaves type out.' : s === 'light' ? 'Skipped: no lighting. The film and palette set the light.' : 'Skipped: no music. The prompt leaves music out.') : '')}${slotTools(s, c, su)}${why}</div>`;
+    return `<div class="slot${OPTIONAL.has(s) ? ' optional' : ''}" data-suit="${s}" style="animation-delay:${i * 90}ms"><h4 class="slot-cat"><span class="sc-n">${i + 1}</span>${esc(slotCat(s))}${OPTIONAL.has(s) ? ' <small>optional</small>' : ''}</h4>${c ? cardHTML(c, cls) : backHTML('', OPTIONAL.has(s) ? (s === 'fx' ? 'Optional: a post effect, flare, glow, grain or trails' : 'Optional: a pose or performance beat') : leftOut(s) ? (LEFT_OUT_NOTE[s] || 'Left out of this look.') : skipped(s) ? (s === 'type' ? 'Skipped: no typeface. The prompt leaves type out.' : s === 'light' ? 'Skipped: no lighting. The film and palette set the light.' : 'Skipped: no music. The prompt leaves music out.') : '')}${slotTools(s, c, su)}${why}</div>`;
   }).join('');
   $$('.deal-in', hand).forEach((el, i) => { el.style.animationDelay = (i * 90) + 'ms'; });
   $('#deal-note').innerHTML = dealNote();
@@ -3116,7 +3124,7 @@ function slotTools(s, c, su) {
   const hist = !!(S.slotHist && S.slotHist[s] && S.slotHist[s].length);
   const back = `<button class="btn small back" type="button" data-slot-back="${s}" aria-label="Back to the previous ${su.label} card" title="${hist ? 'Back to the previous card' : 'No earlier card yet'}"${hist ? '' : ' disabled'}>‹</button>`;
   const title = s === 'type' ? `<div class="slot-tools row3"><button class="btn small" type="button" data-title-jump="1" title="Type the words this typeface will set">Title text</button></div>` : '';
-  if (skippable(s) && !c) return `<div class="slot-tools row1"><button class="btn small add" type="button" data-swap="${s}" aria-label="Add a ${su.label} card">${s === 'type' ? 'Add a typeface' : s === 'score' ? 'Add music' : s === 'light' ? 'Add lighting' : s === 'fx' ? 'Add a post effect' : 'Add a pose or beat'} ${su.glyph}</button></div><div class="slot-tools row2">${browse}<span class="tool-gap"></span></div>${title}`;
+  if (skippable(s) && !c) return `<div class="slot-tools row1"><button class="btn small add" type="button" data-swap="${s}" aria-label="Add a ${su.label} card">${s === 'type' ? 'Add a typeface' : s === 'score' ? 'Add music' : s === 'light' ? 'Add lighting' : s === 'fx' ? 'Add a post effect' : s === 'color' ? 'Add a palette' : s === 'camera' ? 'Add a framing' : 'Add a pose or beat'} ${su.glyph}</button></div><div class="slot-tools row2">${browse}<span class="tool-gap"></span></div>${title}`;
   const clear = skippable(s) ? `<button class="btn small" type="button" data-clear="${s}" aria-label="${OPTIONAL.has(s) ? 'Empty' : 'Skip'} the ${su.label} slot" title="${OPTIONAL.has(s) ? '' : 'Leave this out of the look and the prompt'}">${OPTIONAL.has(s) ? 'Clear' : 'Skip'}</button>` : '<span class="tool-gap"></span>';
   return `<div class="slot-tools row1"><button class="btn small hold" type="button" data-hold="${s}" aria-pressed="${S.holds[s]}">${S.holds[s] ? 'Kept' : 'Keep'}</button>${back}<button class="btn small" type="button" data-swap="${s}" aria-label="New ${su.label} card">New ${su.glyph}</button></div><div class="slot-tools row2">${browse}${clear}</div>${title}`;
 }
@@ -3149,13 +3157,13 @@ function showThinking(on) {
 }
 
 /* undo ring: the last 10 hands, pushed before every deal, pick, load or shake */
-function snapshot() {
-  const u = { hand: { ...S.hand }, holds: { ...S.holds }, job: S.job, feeling: S.feeling, seed: S.seed, subject: S.subjectAuto ? S.subject : null, moods: [...S.moods], text: $('#feel').value, take: S.take, deal: S.deal };
+function snapshot(outWas) { /* outWas: the left-out slots as they stood before the caller changed them, so Undo brings a linked look back as it arrived */
+  const u = { hand: { ...S.hand }, holds: { ...S.holds }, job: S.job, feeling: S.feeling, seed: S.seed, subject: S.subjectAuto ? S.subject : null, moods: [...S.moods], text: $('#feel').value, take: S.take, deal: S.deal, out: outWas !== undefined ? outWas : (S.out ? { ...S.out } : null) };
   S.undo.push(u); if (S.undo.length > 10) S.undo.shift();
 }
 function undoDeal() {
   const u = S.undo.pop(); if (!u) { toast('No earlier look to go back to.'); return; }
-  S.hand = { ...u.hand }; S.holds = { ...u.holds }; S.job = JOB_SUITS[u.job] ? u.job : S.job; S.feeling = u.feeling || ''; S.moods = new Set((u.moods || []).filter(m => MOODS.includes(m)));
+  S.hand = { ...u.hand }; S.holds = { ...u.holds }; S.out = u.out && typeof u.out === 'object' ? { ...u.out } : null; S.job = JOB_SUITS[u.job] ? u.job : S.job; S.feeling = u.feeling || ''; S.moods = new Set((u.moods || []).filter(m => MOODS.includes(m)));
   if (u.seed) seedRng(u.seed);
   if (u.subject != null) setSubject(u.subject, true);
   $('#feel').value = u.text || ''; S.take = Math.max(1, Number(u.take) || S.take); S.why = null; S.missing = []; S.dealtBy = ''; S.logline = '';
@@ -3202,14 +3210,15 @@ function lookWordsOut(subj, cards) {
 }
 function dealLocal(onlySuit, opts = {}) {
   if (refusedNext(opts.text != null ? opts.text : $('#feel').value)) { showRefusal(); return; }
+  const outWas = opts.outWas !== undefined ? opts.outWas : (S.out ? { ...S.out } : null); if (!onlySuit) S.out = null; /* a new look fills every slot again; a linked look may have left some out */
   const text = opts.text != null ? opts.text : $('#feel').value.trim(); const f = parseFeeling(text); if (S.drama && S.job === 'video' && f.lex) (SEARCH.near_hints.product || []).forEach(id => f.lex.delete(id)); /* drama: a product word does not deal packshot cards */ if (opts.ai && !onlySuit) { f.ai = opts.ai; f.aiFirst = !!opts.aiFirst; } S.aiSlots = null; if (!onlySuit) S.aiHand = null; /* the AI reader's picks (first Get of a new feeling only) */
   const js = JOB_SUITS[S.job];
   const slots = js.filter(s => onlySuit ? s === onlySuit : !S.holds[s]);
   /* an empty optional slot that this deal would leave empty is not a slot to deal */
   if (onlySuit) f.widen = onlySuit; /* a manual New walks the suit (see pickFor) */
   const live = slots.filter(s => !skipped(s) || onlySuit).filter(s => !OPTIONAL.has(s) || onlySuit || S.hand[s] || ACTING_RE.test(f.norm || '') || (BY_SUIT[s] || []).some(c => namedIn(c, f.norm)));
-  if (!live.length) { S.deal = { allKept: true }; $('#deal-note').innerHTML = dealNote(); return false; }
-  if (!opts.noSnapshot) snapshot();
+  if (!live.length) { S.out = outWas; S.deal = { allKept: true }; $('#deal-note').innerHTML = dealNote(); return false; }
+  if (!opts.noSnapshot) snapshot(outWas);
   if (!opts.keepSeed) seedRng(newSeed());
   const chip = opts.chipMoods || S.moods;
   if (text && !S.drama && (!(S.subject || '').trim() || S.subjectAuto)) { if (subjectFrom(text)) setSubject(S.job === 'site' ? cleanSubject(text).replace(/^\s*(?:an?\s+)?(?:landing page|web ?site|web ?page|home ?page)\s+for\s+/i, '') || cleanSubject(text) : cleanSubject(text), true); /* r9: "landing page for a meditation app" briefs as "a meditation app", not "a website for landing page for..." */ else if (S.subjectAuto) setSubject('', true); } /* an auto-filled subject follows the feeling; a typed one sticks */
@@ -3636,7 +3645,7 @@ async function askClaude() {
     const res = await X.sample.json(prompt, { signal: ctl.signal, cache: false });
     const pick = {}; js.forEach(s => { const id = res && res[s]; const c = BY_ID.get(id); const fits = c && (s === 'light' || s === 'direction' ? c.suit === 'camera' && c.kind === s : c.suit === s); pick[s] = fits ? c.id : null; });
     const f = parseFeeling(feel);
-    snapshot(); seedRng(newSeed());
+    snapshot(); S.out = null; seedRng(newSeed());
     js.forEach(s => { if (S.holds[s] || skipped(s)) return; const nm = (BY_SUIT[s] || []).find(c => namedIn(c, f.norm)) || null; /* a named card wins in any slot (round 14: lo-fi kept 1 of 3) */ S.hand[s] = pick[s] || (nm ? nm.id : OPTIONAL.has(s) ? null : (pickFor(s, f, S.moods, S.hand[s], S.hand) || {}).id || S.hand[s]); }); /* an optional slot Claude left out stays empty, unless the visitor named a card for it (round 10: 'anamorphic flare') */
     if (!(S.subject || '').trim() || S.subjectAuto) setSubject(feel, true);
     S.take++; S.dealtBy = 'claude'; S.feeling = feel; S.logline = (res && typeof res.logline === 'string') ? res.logline : '';
@@ -3666,7 +3675,7 @@ function putCard(c, opts = {}) {
   if (old && old.id === c.id) { if (!opts.quiet) closeSheet(); toast(`${c.name} is already in your look`); return; }
   snapshot();
   if (slot === 'camera' && S.job === 'video' && S.guideKey && S.holds.camera && S.hand.camera !== c.id) { const have = S.shotsTouched && S.shots && S.shots.length ? S.shots.map(x => x.cam) : [S.hand.camera]; const list = [...have, c.id]; S.shots = list.map(id => cleanShot({ cam: id, dir: null, sec: 4, note: '' })); S.shotsAuto = false; S.shotsTouched = true; } /* guided video: a second camera card is a second shot (round 10) */
-  S.hand[slot] = c.id; S.holds[slot] = true; S.take++; S.dealtBy = 'pick'; S.why = null; S.deal = { by: 'pick', name: c.name };
+  S.hand[slot] = c.id; S.holds[slot] = true; if (S.out) delete S.out[slot]; S.take++; S.dealtBy = 'pick'; S.why = null; S.deal = { by: 'pick', name: c.name };
   persist(); renderHand(false);
   if (!opts.quiet) closeSheet();
   toast(wasKept && old ? `Replaced the kept ${old.name}; ${c.name} is kept` : `${c.name} is in your look and kept`);
@@ -3701,7 +3710,7 @@ function toggleStar(id) {
 }
 function pinHand() { S.pin = { hand: handIds(), job: S.job, feeling: S.feeling || '', at: Date.now() }; persist(); renderPin(); toast('Pinned as look A. The next pick shows A and B side by side.'); }
 function keepHand(which) {
-  if (which === 'A' && S.pin) { snapshot(); SLOTS.forEach(s => { if (S.pin.hand[s]) S.hand[s] = S.pin.hand[s]; else if (OPTIONAL.has(s) && s in S.pin.hand) S.hand[s] = null; }); S.feeling = S.pin.feeling; S.take++; S.deal = { by: 'load' }; }
+  if (which === 'A' && S.pin) { snapshot(); S.out = null; SLOTS.forEach(s => { if (S.pin.hand[s]) S.hand[s] = S.pin.hand[s]; else if (OPTIONAL.has(s) && s in S.pin.hand) S.hand[s] = null; }); S.feeling = S.pin.feeling; S.take++; S.deal = { by: 'load' }; }
   S.pin = null; persist(); renderHand(which === 'A'); toast(which === 'A' ? 'Kept look A' : 'Kept look B');
 }
 function switchTab(tab) {
@@ -3711,7 +3720,7 @@ function switchTab(tab) {
   const v = S.view[tab] || {}; if (v.scroll > 0) window.scrollTo({ top: spreadTop() + v.scroll, behavior: 'auto' });
 }
 function loadSaved(h) {
-  snapshot();
+  snapshot(); S.out = null;
   SLOTS.forEach(s => { if (h.cards && BY_ID.get(h.cards[s])) S.hand[s] = h.cards[s]; else if (OPTIONAL.has(s)) S.hand[s] = null; });
   S.job = JOB_SUITS[h.job] ? h.job : 'video'; repairHand(); setShots(h.shots);
   S.feeling = h.feeling || ''; S.logline = h.logline || ''; S.why = null; S.missing = []; S.take++; S.deal = { by: 'load' };
@@ -3783,7 +3792,7 @@ document.addEventListener('click', e => {
   if (d.play) { e.stopPropagation(); const c = BY_ID.get(d.play); if (!c) return; const r = playGroove(c); if (r === null) { toast('This browser cannot play audio.'); return; } $$(`[data-play="${CSS.escape(c.id)}"]`).forEach(b => { b.classList.toggle('on', !!r); b.innerHTML = r ? STOP_SVG : PLAY_SVG; b.dataset.name = c.name; b.setAttribute('aria-pressed', String(!!r)); b.setAttribute('aria-label', r ? `Stop ${c.name}` : `Play ${c.name}`); }); return; }
   if (d.hold) { S.holds[d.hold] = !S.holds[d.hold]; renderHand(false); persist(); const nb = $(`#hand [data-hold="${d.hold}"]`); if (nb) nb.focus(); return; }
   if (d.slotBack) { const st = (S.slotHist || {})[d.slotBack] || []; const prev = st.pop(); if (prev && BY_ID.get(prev)) { S.hand[d.slotBack] = prev; S.deal = { by: 'swap', slot: d.slotBack }; renderHand(d.slotBack); persist(); const nb = $(`#hand [data-slot-back="${d.slotBack}"]`) || $(`#hand [data-swap="${d.slotBack}"]`); if (nb) nb.focus(); } return; } /* step back through this card's earlier picks (Matt, 2026-10-09) */
-  if (d.swap) { if (S.skip && S.skip[d.swap]) { S.skip[d.swap] = false; } S.slotHist = S.slotHist || {}; if (S.hand[d.swap]) { const h = (S.slotHist[d.swap] = S.slotHist[d.swap] || []); h.push(S.hand[d.swap]); if (h.length > 20) h.shift(); } dealLocal(d.swap); const nb = $(`#hand [data-swap="${d.swap}"]`); if (nb) nb.focus(); return; }
+  if (d.swap) { const outWas = S.out ? { ...S.out } : null; if (S.out) delete S.out[d.swap]; if (S.skip && S.skip[d.swap]) { S.skip[d.swap] = false; } S.slotHist = S.slotHist || {}; if (S.hand[d.swap]) { const h = (S.slotHist[d.swap] = S.slotHist[d.swap] || []); h.push(S.hand[d.swap]); if (h.length > 20) h.shift(); } dealLocal(d.swap, { outWas }); const nb = $(`#hand [data-swap="${d.swap}"]`); if (nb) nb.focus(); return; }
   if (d.clear) { clearSlot(d.clear); const nb = $(`#hand [data-swap="${d.clear}"]`); if (nb) nb.focus(); return; }
   if (t.id === 'add-shot') { addShot(); return; }
   if (d.shotDel) { removeShot(+d.shotDel); return; }
@@ -3944,13 +3953,14 @@ if ($('#inbox-form')) $('#inbox-form').addEventListener('submit', async e => {
 
 /* boot */
 function boot(hot) {
-  const saved = hot && hot.hand ? hot : { hand: store.get('hand', null), holds: store.get('holds', null), take: store.get('take', 0), tab: store.get('tab', null), job: store.get('job', 'photo'), moods: store.get('moods', []), subject: store.get('subject', ''), aspect: store.get('aspect', null), aspectUser: store.get('aspectUser', false), title: store.get('title-text', ''), shots: store.get('shots', []) };
+  const saved = hot && hot.hand ? hot : { hand: store.get('hand', null), holds: store.get('holds', null), take: store.get('take', 0), tab: store.get('tab', null), job: store.get('job', 'photo'), moods: store.get('moods', []), subject: store.get('subject', ''), aspect: store.get('aspect', null), aspectUser: store.get('aspectUser', false), title: store.get('title-text', ''), shots: store.get('shots', []), out: store.get('out', null) };
   setShots(saved.shots);
   S.job = JOB_SUITS[saved.job] ? saved.job : 'photo'; /* first visit deals a photo: the smallest hand */
   S.drama = S.job === 'video' && !!store.get('drama', false); S.dramaSec = dramaSeconds(Number(store.get('dramaSec', 30)) || 30)[0];
   SLOTS.forEach(s => { S.hand[s] = saved.hand && saved.hand[s]; });
   if (saved.holds) SLOTS.forEach(s => { S.holds[s] = !!saved.holds[s]; });
   S.skip = saved.skip && typeof saved.skip === 'object' ? { type: !!saved.skip.type, score: !!saved.skip.score, light: !!saved.skip.light } : {};
+  S.out = null; if (saved.out && typeof saved.out === 'object') { const o = {}; SLOTS.forEach(s => { if (LINK_OUT.has(s) && saved.out[s] === true) o[s] = true; }); if (Object.keys(o).length) S.out = o; }
   S.take = Number(saved.take) || 1;
   S.moods = new Set((Array.isArray(saved.moods) ? saved.moods : []).filter(m => MOODS.includes(m)));
   S.aspectUser = !!saved.aspectUser;
@@ -3975,6 +3985,10 @@ function boot(hot) {
   if (linked) {
     const q = new URLSearchParams(hash0); S.linkFeel = q.get('feel') || ''; const ids = (q.get('hand') || '').split(',').filter(Boolean); const job = q.get('job'); if (job === 'drama') { S.job = 'video'; S.drama = true; S.dramaSec = dramaSeconds(Number(q.get('sec')) || 30)[0]; } else if (JOB_SUITS[job]) { S.job = job; S.drama = false; }
     ids.forEach(id => { const c = BY_ID.get(id); if (c) { S.hand[slotFor(c)] = id; S.holds[slotFor(c)] = true; } });
+    if (ids.length) { /* a linked hand is a new look: the slots an only=1 link does not name are left out, not filled from the page's own cards (see LINK_OUT) */
+      S.out = null; const named = new Set(ids.map(id => BY_ID.get(id)).filter(Boolean).map(slotFor));
+      if (q.get('only') === '1' && named.has('film') && !S.drama && (S.job === 'photo' || S.job === 'video')) JOB_SUITS[S.job].forEach(s => { if (LINK_OUT.has(s) && !named.has(s) && (s !== 'camera' || S.job === 'photo')) { /* a video prompt needs its camera move, so only a still can go without a framing */ S.out = S.out || {}; S.out[s] = true; S.hand[s] = null; S.holds[s] = false; } });
+    }
     if (ids.length) { S.deal = { by: 'link' }; S.fromHandLink = true; toHandLook(); } /* a shared look opens on the look with its first Copy button in view, not the header (round 10; scaling climb 2026-10-10) */
     if (q.get('campaign') === '1') S.campaign = true;
     { const t = q.get('tool'); if (t && TOOLS.includes(t)) { S.tool = t; const mo = $('#mj-opts'); if (mo) mo.hidden = t !== 'midjourney'; } } /* r9 (item 10): a Suno answer from the connector opens with Suno picked */
@@ -4095,7 +4109,7 @@ function addCheatSel() {
   if (!fits(job)) job = ['video', 'photo', 'site', 'game'].find(fits) || 'video';
   snapshot(); if (job !== S.job) { S.job = job; if (!S.aspectUser) setAspect(ASPECT_DEF[job]); repairHand(); campaignHold(); }
   const prevCam = S.job === 'video' && S.guideKey && S.holds.camera && cams.length === 1 && S.hand.camera !== cams[0].id ? S.hand.camera : null; /* guided video: a move then a shot become two shots, not one overwrite */
-  cards.forEach(c => { const s = slotOf(c); if (JOB_SUITS[S.job].includes(s)) { S.hand[s] = c.id; S.holds[s] = true; if (S.skip) S.skip[s] = false; } });
+  cards.forEach(c => { const s = slotOf(c); if (JOB_SUITS[S.job].includes(s)) { S.hand[s] = c.id; S.holds[s] = true; if (S.skip) S.skip[s] = false; if (S.out) delete S.out[s]; } });
   if (prevCam) { const have = S.shotsTouched && S.shots && S.shots.length ? S.shots.map(x => x.cam) : [prevCam]; const list = [...have, cams[0].id]; S.shots = list.map(id => cleanShot({ cam: id, dir: null, sec: 4, note: '' })); S.shotsAuto = false; S.shotsTouched = true; S.hand.camera = list[0]; }
   if (cams.length >= 2) { S.shots = cams.map(c => cleanShot({ cam: c.id, dir: null, sec: 4, note: '' })); S.shotsAuto = false; S.shotsTouched = true; S.hand.camera = cams[0].id; }
   S.deal = { by: 'load' }; S.cheatSel = new Set(); const nx = S.guideKey ? guideNext(S.guideKey) : null; closeCheat(); renderHand(true); persist(); renderGuide();
