@@ -1539,6 +1539,11 @@ body:not(.r-library) .page>.skip{width:auto;max-width:none}
 /* masthead: the Didone wordmark kept, smaller */
 .mast{gap:var(--s4);padding-bottom:0;border-bottom:0;align-items:stretch}
 .mast-row{gap:var(--s2);align-items:center}
+/* top links (2026-12-10): Library, Camera shots, Add to ChatGPT. 44 px targets; one row at 320 px and up */
+.topnav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 clamp(12px,4vw,24px);margin:0}
+.topnav a{display:inline-flex;align-items:center;min-height:44px;font:600 var(--t2)/1 var(--f-ui);color:var(--text);text-decoration:none}
+.topnav a:hover,.topnav a:focus-visible{text-decoration:underline;text-underline-offset:3px}
+body.r-library .topnav a[data-route="library"]{display:none}
 .wordmark{font:400 var(--t6)/1 var(--f-serif);letter-spacing:-.02em;text-transform:uppercase}
 .wordmark span:first-child{font:italic 400 var(--t4)/1.2 var(--f-serif);letter-spacing:0;text-transform:none}
 .tagline{order:0;font:400 var(--t2)/1.4 var(--f-ui);color:var(--muted);margin:0;text-align:center}
@@ -1865,6 +1870,7 @@ body.r-library .spread{padding-inline:var(--s4)}
 <body>
 <div class="page"><a class="skip" href="#peek">Skip to the prompt</a>
   <header class="mast">
+    <nav class="topnav" aria-label="Site"><a href="/library/" data-route="library">Library</a><a href="/camera/">Camera shots</a><a href="/mcp/">Add to ChatGPT</a></nav>
     <div class="mast-row">
       <h1 class="wordmark"><span>Director's</span><span>Lookbook</span></h1>
       <p class="tagline">903 named looks: an AI style library for image, video and music prompts</p>
