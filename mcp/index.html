@@ -31,7 +31,7 @@
 <main>
 <nav><a href="/">Director's Lookbook</a> · <a href="/made-with/">Made with the Lookbook</a> · <a href="/privacy/">Privacy</a></nav>
 <h1>Lookbook MCP</h1>
-<p>Director's Lookbook as an MCP server. Describe a feeling and your AI client deals a matched look from the card library (shots, camera moves, light, film stocks, grades, palettes, type and music), then turns it into prompts you can paste into image, video and music tools.</p>
+<p>Director's Lookbook as an MCP server. Describe a feeling and your AI client deals a matched look from the card library (shots, camera moves, light, film stocks, grades, palettes, type, music and web layouts), then turns it into prompts you can paste into image, video and music tools, or hand to a coding agent.</p>
 <p class="muted">Free. Read-only. No account or key needed.</p>
 
 <h2>Server URL</h2>
@@ -49,7 +49,7 @@
 <li><em>"Use the Lookbook to give me a look for a rainy cafe at night, then write the image and video prompts."</em></li>
 <li><em>"Give me a look for a moody product shot of a perfume bottle and write the Midjourney prompt."</em></li>
 <li><em>"Give me a Suno style for a sad bedroom pop song about a 3 a.m. phone call."</em></li>
-<li><em>"Pick a landing-page look for a dark developer tool and write the site prompt."</em></li>
+<li><em>"Pick a landing-page look for a brutalist architecture portfolio in concrete grey and write the site prompt."</em></li>
 </ul>
 
 <h2>Add it to ChatGPT</h2>
@@ -80,10 +80,10 @@
 <p>All six tools are read-only.</p>
 <table>
 <tr><th>Tool</th><th>What it does</th></tr>
-<tr><td><code>deal_hand</code></td><td>Start here. Deals one matched card per slot for a job (photo, video, site, game, song, cover) from a plain-language feeling. You can hold cards, set a subject, aspect ratio and shot count.</td></tr>
-<tr><td><code>brief</code></td><td>Turns card ids into paste-ready prompt blocks: image prompt, video prompt, palette hexes, type, Suno style and exclude lines, shot lists. Can format for Midjourney, Runway or Suno.</td></tr>
+<tr><td><code>deal_hand</code></td><td>Start here. Deals one matched card per slot for a job from a plain-language feeling. Jobs: <code>photo</code>, <code>still</code> (an image with title lettering), <code>cover</code>, <code>video</code> or <code>reel</code>, <code>lyric</code> (a lyric video), <code>song</code>, <code>site</code>, <code>game</code>, <code>drama</code> (a short drama ad) and <code>all</code>. You can hold cards and set a subject, an aspect ratio, a shot list of 2 to 6 shots, moods from a fixed list, and a seed for a repeatable deal.</td></tr>
+<tr><td><code>brief</code></td><td>Turns card ids into paste-ready prompt blocks: image prompt, video prompt or one block per shot, palette hexes, type, Suno style and exclude lines, a site prompt for a coding agent, a key art set for a game, and the beats, end card and caption rules of a drama ad. Plain prose by default; can format for Midjourney, Runway, Kling, Suno or OpenFilm. Options: a title, a running time in seconds, what happens in each shot (<code>beats</code>), and lyrics or instrumental for music (<code>vocals</code>).</td></tr>
 <tr><td><code>find_styles</code></td><td>Searches the cards by feeling, mood, era, technique or style name.</td></tr>
-<tr><td><code>show_card</code></td><td>One card in full: the prompt wording, what to avoid, moods, pairings, and links to its example image, clip or music sample.</td></tr>
+<tr><td><code>show_card</code></td><td>One card in full: the prompt wording, what to avoid, moods, pairings, and a link to its example image. Some camera cards and post effects also link a short clip, and most music styles a 10 second sample.</td></tr>
 <tr><td><code>lint_hand</code></td><td>Checks cards you combined yourself for clashes, such as black-and-white film with a colour grade.</td></tr>
 <tr><td><code>list_suits</code></td><td>Card counts per suit and kind, to see what the library covers.</td></tr>
 </table>
@@ -92,7 +92,7 @@
 <p>Ready-made prompts your client can offer: <code>look_for_a_scene</code>, <code>name_this_look</code>, <code>music_for_a_track</code>, <code>cover_art</code>, <code>game_key_art</code>, <code>product_reel</code>, <code>drama_ad</code>.</p>
 
 <h2>Limits</h2>
-<p>About 60 requests a minute per connection, text inputs up to 300 characters, up to 12 card ids per call.</p>
+<p>About 60 requests a minute per connection, text inputs up to 300 characters, up to 12 card ids per call, a shot list of 2 to 6 shots, a running time of 1 to 600 seconds, and 1 to 50 search results.</p>
 
 <h2>Privacy</h2>
 <p>The server does not log or store request content: no feeling, subject or other text you send. It keeps anonymous daily counts of the tools called, the job type, the app name your client reports and the cards it returned, plus a two-day salted hash used only to count distinct callers. It never stores your IP address. It also counts, per day, which options were set, how calls follow one another within a session, whether a call matched, and a coarse subject category (person, product, food, scene, music, site or none) worked out in memory; the words themselves are never stored. It also counts which optional context fields an AI app attached to a call, by field name only. It does not keep what they contain, with one exception. When the Lookbook is used inside ChatGPT, we count how many different people use it and how many come back within a week. To do that we keep a scrambled version of the anonymous id ChatGPT sends, scrambled with a key we replace every week, so it cannot be turned back into the id, tied to a name, or followed from one week to the next. We never store the id itself. Each tool call is also counted with a one-way hash of a random session number our server issued, so we can count conversations that used a tool. It contains nothing about you or your device. See the <a href="/privacy/">privacy policy</a>.</p>
