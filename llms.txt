@@ -7,7 +7,6 @@
 - [Director's Lookbook](https://directorslookbook.app/): say the feeling, get the look, copy the prompt
 - [Example gallery](https://directorslookbook.app/gallery/): example images, each with the exact wording that made it
 - [Lookbook MCP server](https://directorslookbook.app/mcp/): the same library as a free, read-only MCP server for Claude and other AI clients
-- [Director's Lookbook in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6ad81691244c819198514fca449ce9ca): the same tools as a ChatGPT plugin
 - [Search API](https://lookbook-mcp.riverroadlabs.workers.dev/search?q=rainy+neon+night): GET /search?q=<words>, optional suit (type, camera, film, color, score, web) and top (1 to 10). Returns matching looks as Markdown with the prompt wording, the page and an example image for each
 
 ## Suno music style prompts
@@ -48,7 +47,7 @@
 - [High Angle Shot Prompt: Exact Wording and Example Frame](https://directorslookbook.app/camera/high-angle-shot/): The exact high angle shot prompt wording, with an example frame. The camera looks down on the subject from above, but not straight down.
 - [Orbit Shot Prompt for AI Video: Exact Wording and Example](https://directorslookbook.app/camera/orbit-shot/): The exact orbit shot prompt wording for AI image and video tools, with an example frame. The camera circles the subject while keeping them centred.
 - [Extreme Close-Up Prompt: Exact Wording and Example Frame](https://directorslookbook.app/camera/extreme-close-up/): The exact extreme close-up prompt wording, with an example frame. The frame crops inside the face or the object: one eye, a hand on a latch.
-- [Over-the-Shoulder Shot Prompt: Exact Wording and Example Frame](https://directorslookbook.app/camera/over-the-shoulder-shot/): The exact over-the-shoulder shot prompt wording, with an example frame. A soft dark shoulder and head of one person frame the other person.
+- [What Is an Over-the-Shoulder Shot? Example and AI Prompt](https://directorslookbook.app/camera/over-the-shoulder-shot/): An over-the-shoulder shot looks past the soft, dark shoulder of one person at the other, who faces the camera. See an example frame and copy the prompt.
 - [Fisheye Prompt: Exact Wording and Example Frame](https://directorslookbook.app/camera/fisheye/): The exact fisheye prompt wording, with an example frame. An ultra-wide lens bends straight lines into curves and pushes the centre toward you.
 
 ## Lighting prompts
